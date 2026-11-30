@@ -34,11 +34,18 @@ function buildPdf(w, wk) {
     txt(s, x, y, { ...opt, size });
   }
   // Senkrechter Schriftzug (von unten nach oben) mittig in einen Bereich einpassen
-  function vText(s, cx, top, h, maxW) {
-    let size = 13;
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(size);
-    while ((doc.getTextWidth(s) > h - 3 || size * 0.3528 * 0.75 > maxW - 3) && size > 5) { size -= 0.5; doc.setFontSize(size); }
+  // texts: Langform zuerst, dann Kurzformen. Genommen wird die erste, die mind. 9 pt groß passt.
+  function vText(texts, cx, top, h, maxW) {
+    const fit = s => {
+      let size = 13;
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(size);
+      while ((doc.getTextWidth(s) > h - 3 || size * 0.3528 * 0.75 > maxW - 3) && size > 5) { size -= 0.5; doc.setFontSize(size); }
+      return size;
+    };
+    let s = texts[texts.length - 1], size;
+    for (const cand of texts) { const z = fit(cand); if (z >= 9) { s = cand; break; } }
+    size = fit(s);
     const tw = doc.getTextWidth(s), capH = size * 0.3528 * 0.7;
     setText(C.muted);
     doc.text(s, cx + capH / 2, top + h / 2 + tw / 2, { angle: 90 });

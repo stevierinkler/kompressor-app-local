@@ -1,7 +1,7 @@
 /* Kompressor-Kontrolle – digitale Erfassung
    Alle Daten bleiben im Browser-Speicher dieses Geräts (localStorage). */
 
-const APP_VERSION = "1.8.5";
+const APP_VERSION = "1.8.6";
 const DAYS = ["Mo.", "Di.", "Mi.", "Do.", "Fr."];
 const DAYS_LONG = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag"];
 const app = document.getElementById("app");
@@ -115,7 +115,8 @@ function visibleItems(comp, dayIdx) {
 }
 // Betriebszustand pro Kompressor und Tag: "run" (In Betrieb, Standard), "standby" oder "off"
 const OP_LABEL = { run: "In Betrieb", standby: "Standby", off: "Aus" };
-const OP_PDF = { standby: "STANDBY", off: "AUSGESCHALTET" };
+// PDF-Schriftzug; passt der lange Text nicht gut lesbar hinein (z. B. ND, nur 4 Zeilen), wird die Kurzform genommen
+const OP_PDF = { standby: ["STANDBY"], off: ["AUSGESCHALTET", "AUS"] };
 function opState(w, dayIdx, compId) { return ((w.state || {})[dayIdx] || {})[compId] || "run"; }
 // Pflichtfelder: bei Standby/Aus entfallen die Messpunkte mit standbySkip
 function activeItems(w, comp, dayIdx) {
