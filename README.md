@@ -13,7 +13,7 @@ Web-App zur digitalen Erfassung der täglichen Kontrollwerte von Hoch- und Niede
 - Betriebsstunden werden zweimal eingegeben (gegen Tippfehler); weichen beide Eingaben ab, kann die Seite nicht verlassen werden; danach wird der Anstieg seit dem letzten Freitag angezeigt
 - Plausibilitätsprüfung der Betriebsstunden: nicht kleiner als beim letzten Freitag, Anstieg höchstens 264 h gegenüber dem Vorfreitag (je fehlender Woche +168 h), Last nicht größer als Gesamt/Lauf – Warnung mit Bestätigung
 - Startseite mit „Erfassung starten“ / „Weitermachen“ / „Heute erledigt“; am Wochenende keine Erfassung
-- Unterzeichnung einmal pro Tag: Name, automatisches Datum und Pflicht-Unterschrift auf dem Display; Unterschrift kann in den Einstellungen gespeichert und automatisch eingesetzt werden
+- Unterzeichnung einmal pro Tag: Name, automatisches Datum und Pflicht-Unterschrift auf dem Display
 - Wochenübersicht zum Nachtragen, auch für vergangene Wochen
 - Lückenprüfung vor dem Erstellen der PDF
 - Sicherung exportieren / importieren (JSON-Datei)

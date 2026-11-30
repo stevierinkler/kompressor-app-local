@@ -1,7 +1,7 @@
 /* Kompressor-Kontrolle – digitale Erfassung
    Alle Daten bleiben im Browser-Speicher dieses Geräts (localStorage). */
 
-const APP_VERSION = "1.8.4";
+const APP_VERSION = "1.8.5";
 const DAYS = ["Mo.", "Di.", "Mi.", "Do.", "Fr."];
 const DAYS_LONG = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag"];
 const app = document.getElementById("app");
@@ -61,6 +61,8 @@ function loadSettings() {
   catch { return def; }
 }
 function saveSettings(s) { localStorage.setItem(KEY_SETTINGS, JSON.stringify(s)); }
+// Früher gespeicherte Unterschrift und Name werden nicht mehr verwendet – vom Gerät entfernen
+(() => { const s = loadSettings(); if ("sig" in s || "name" in s) { delete s.sig; delete s.name; try { saveSettings(s); } catch {} } })();
 
 /* ================= Farbschema (nur Ansicht, PDF bleibt immer hell) ================= */
 const darkQuery = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
@@ -620,7 +622,7 @@ function viewSign() {
       <div class="card">
         <p class="muted" style="margin-top:0">Gilt für alle Kompressoren an diesem Tag.</p>
         <label class="f" for="name">Ausgefüllt durch</label>
-        <input class="txt" id="name" value="${esc(ex.name || s.name || (Object.values(w.sign).find(x => x && x.name) || {}).name || "")}" placeholder="Vor- und Nachname" autocomplete="name">
+        <input class="txt" id="name" value="${esc(ex.name || "")}" placeholder="Vor- und Nachname" autocomplete="name">
         <label class="f" for="signdate">Datum</label>
         <input class="txt" id="signdate" value="${fmt(new Date(), true)}" readonly tabindex="-1" aria-readonly="true">
         <p class="muted small" style="margin:6px 0 0">Wird automatisch eingetragen.</p>
@@ -632,7 +634,7 @@ function viewSign() {
     <div class="bottombar"><div class="inner"><button class="btn btn-primary" id="save">Tag abschließen ✓</button></div></div>`;
 
   // Hat der Tag schon eine Unterschrift, bleibt sie; sonst die gespeicherte aus den Einstellungen
-  const pad = setupPad(app.querySelector("#pad"), ex.img || s.sig || null);
+  const pad = setupPad(app.querySelector("#pad"), ex.img || null);
   pad.resize();
   on("#clear", () => pad.clear());
   on("#back", () => history.back());
@@ -647,7 +649,6 @@ function viewSign() {
     }
     w.sign[dayIdx] = { name, date: new Date().toISOString(), img: pad.toDataURL() };
     saveWeek(w);
-    if (!s.name) { s.name = name; saveSettings(s); }
     toast("Unterzeichnet ✓");
     go("home");
   });
@@ -752,15 +753,6 @@ function viewSettings() {
         <p class="muted small">„Automatisch“ folgt der Einstellung deines Handys. Die PDF bleibt immer hell.</p>
       </div>
       <div class="card">
-        <h2 class="h2help">Unterzeichnung<button class="helpbtn" id="sighelp" aria-label="Hilfe zur gespeicherten Unterschrift">?</button></h2>
-        <label class="f" for="name">Dein Name (wird vorausgefüllt)</label>
-        <input class="txt" id="name" value="${esc(s.name)}" placeholder="Vor- und Nachname">
-        <label class="f">Gespeicherte Unterschrift</label>
-        <div class="sigwrap"><canvas id="pad"></canvas><div class="baseline"></div><div class="ph">hier mit dem Finger unterschreiben</div></div>
-        <p class="muted small" id="sigstate" style="margin:6px 0 0">${s.sig ? "Gespeichert – wird bei der Unterzeichnung automatisch eingesetzt." : "Noch keine Unterschrift gespeichert."}</p>
-        <div class="row mt"><button class="btn btn-secondary" id="sigsave">Speichern</button><button class="btn btn-ghost" id="sigdel">Löschen</button></div>
-      </div>
-      <div class="card">
         <h2>Datensicherung</h2>
         <p class="muted" style="margin-top:0">Alle Werte liegen nur auf diesem Handy (${weeks.length} ${weeks.length === 1 ? "Woche" : "Wochen"} gespeichert). Wenn Browserdaten gelöscht werden, sind sie weg – exportiere deshalb ab und zu eine Sicherung.</p>
         <button class="btn btn-secondary" id="export">Sicherung exportieren</button>
@@ -769,27 +761,6 @@ function viewSettings() {
       </div>
       <p class="muted center small">Kompressor-Kontrolle v${APP_VERSION} · Daten werden nicht übertragen</p>
     </main>`;
-  app.querySelector("#name").addEventListener("input", e => { s.name = e.target.value.trim(); saveSettings(s); });
-  const sigPad = setupPad(app.querySelector("#pad"), s.sig || null);
-  sigPad.resize();
-  const sigState = app.querySelector("#sigstate");
-  on("#sigsave", () => {
-    if (sigPad.isEmpty()) { toast("Bitte zuerst unterschreiben"); return; }
-    s.sig = sigPad.toDataURL(); saveSettings(s);
-    sigState.textContent = "Gespeichert – wird bei der Unterzeichnung automatisch eingesetzt.";
-    toast("Unterschrift gespeichert ✓");
-  });
-  on("#sighelp", () => dialog({
-    title: "Gespeicherte Unterschrift",
-    html: `<p>Einmal unterschreiben und „Speichern“ tippen. Bei der Unterzeichnung ist sie vorausgefüllt.</p>
-      <p>Neu zeichnen ersetzt sie für diesen Tag. Bereits unterzeichnete Tage bleiben unverändert.<br>„Löschen“ entfernt die gespeicherte Unterschrift.</p>`,
-    buttons: [{ label: "Verstanden", cls: "btn-primary", value: null }],
-  }));
-  on("#sigdel", () => {
-    sigPad.clear(); delete s.sig; saveSettings(s);
-    sigState.textContent = "Noch keine Unterschrift gespeichert.";
-    toast("Gespeicherte Unterschrift gelöscht");
-  });
   app.querySelectorAll("#theme button").forEach(b => b.addEventListener("click", () => {
     s.theme = b.dataset.t; saveSettings(s); applyTheme();
     app.querySelectorAll("#theme button").forEach(x => x.classList.toggle("on", x === b));
