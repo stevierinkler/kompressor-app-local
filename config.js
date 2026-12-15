@@ -23,27 +23,24 @@ const TEMPLATES = {
         { id: "netzdruck",      label: "Netzdruck",                 unit: "Bar",  limit: "42", standbySkip: true },
         { id: "luft_nachk",     label: "Lufttemp. Nachkühler",      unit: "°C",   limit: "35", standbySkip: true },
         { id: "oeldruck",       label: "Öldruck",                   unit: "bar",  limit: "1,5", standbySkip: true },
+        { id: "kw_t3",          label: "Wassertemperatur",          unit: "°C",   limit: "70", standbySkip: true }, // früher „Kühlwassertemp. 3. Stufe“
+        { id: "oeltemp",        label: "Öltemperatur",              unit: "°C",   limit: "65", standbySkip: true },
         { id: "aus_t1",         label: "Austrittstemp. 1. Stufe",   unit: "°C",   limit: "230", standbySkip: true },
         { id: "aus_t2",         label: "Austrittstemp. 2. Stufe",   unit: "°C",   limit: "225", standbySkip: true },
         { id: "aus_t3",         label: "Austrittstemp. 3. Stufe",   unit: "°C",   limit: "185", standbySkip: true },
-        { id: "kw_t3",          label: "Kühlwassertemp. 3. Stufe",  unit: "°C",   limit: "70", standbySkip: true },
       ]},
-      { title: "DRÜCKE", items: [
-        { id: "aus_p1",         label: "Austrittsdruck 1. Stufe",   unit: "Bar",  limit: "5,5", standbySkip: true },
-        { id: "aus_p2",         label: "Austrittsdruck 2. Stufe",   unit: "Bar",  limit: "16", standbySkip: true },
-      ]},
-      { title: "COMPRESSOR UNIT – TEMPERATUREN", items: [
-        { id: "umgebung",       label: "Umgebungstemperatur",           unit: "°C", limit: "35", standbySkip: true },
-        { id: "oeltemp",        label: "Öltemperatur",                  unit: "°C", limit: "65", standbySkip: true },
-        { id: "ein_t2",         label: "Eintrittstemp. Luft 2. Stufe",  unit: "°C", limit: "60", standbySkip: true },
-        { id: "ein_t3",         label: "Eintrittstemp. Luft 3. Stufe",  unit: "°C", limit: "60", standbySkip: true },
-        { id: "kessel_t",       label: "Luftkesseltemperatur",          unit: "°C", limit: "45", standbySkip: true },
+      { title: "DRÜCKE UND TEMPERATUREN", items: [
+        { id: "aus_p1",         label: "Austrittsdruck 1. Stufe",       unit: "Bar", limit: "5,5", standbySkip: true },
+        { id: "aus_p2",         label: "Austrittsdruck 2. Stufe",       unit: "Bar", limit: "16", standbySkip: true },
+        { id: "ein_t2",         label: "Eintrittstemp. Luft 2. Stufe",  unit: "°C",  limit: "60", standbySkip: true },
+        { id: "ein_t3",         label: "Eintrittstemp. Luft 3. Stufe",  unit: "°C",  limit: "60", standbySkip: true },
       ]},
       { title: "TROCKNER", items: [
         { id: "kw_ein",         label: "Lufteintrittstemp.",            unit: "°C", limit: "45" }, // Trockner luftgekühlt; id bleibt wegen gespeicherter Werte
-        { id: "kw_aus",         label: "Luftaustrittstemp.",            unit: "°C", limit: "" },
         { id: "taupunkt",       label: "Taupunkt Kältetrockner Temp.",  unit: "°C", limit: "8" },
       ]},
+      // Entfernt: Umgebungstemperatur (umgebung), Luftkesseltemperatur (kessel_t), Luftaustrittstemp. Trockner (kw_aus).
+      // Diese ids nicht wiederverwenden.
       { title: "KONTROLLPUNKTE", check: true, items: [
         { id: "c_oelfilter",    label: "Ölfilter (regelmässig drehen)", type: "check" },
         { id: "c_oelniveau",    label: "Ölniveau",                      type: "check" },
