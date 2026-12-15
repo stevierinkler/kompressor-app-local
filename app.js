@@ -1,7 +1,7 @@
 /* Kompressor-Kontrolle – digitale Erfassung
    Alle Daten bleiben im Browser-Speicher dieses Geräts (localStorage). */
 
-const APP_VERSION = "1.8.7";
+const APP_VERSION = "1.9.0";
 const DAYS = ["Mo.", "Di.", "Mi.", "Do.", "Fr."];
 const DAYS_LONG = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag"];
 const app = document.getElementById("app");
@@ -754,6 +754,11 @@ function viewSettings() {
         <p class="muted small">„Automatisch“ folgt der Einstellung deines Handys. Die PDF bleibt immer hell.</p>
       </div>
       <div class="card">
+        <h2>PDFs zusammenfügen</h2>
+        <p class="muted" style="margin-top:0">Wochen-PDFs von Kollegen (z. B. einer hat Mo–Di erfasst, der andere Mi–Fr) zu einer komplett ausgefüllten PDF zusammenfügen. Die Daten auf diesem Handy bleiben unverändert.</p>
+        <button class="btn btn-secondary" id="merge">PDFs zusammenfügen</button>
+      </div>
+      <div class="card">
         <h2>Datensicherung</h2>
         <p class="muted" style="margin-top:0">Alle Werte liegen nur auf diesem Handy (${weeks.length} ${weeks.length === 1 ? "Woche" : "Wochen"} gespeichert). Wenn Browserdaten gelöscht werden, sind sie weg – exportiere deshalb ab und zu eine Sicherung.</p>
         <button class="btn btn-secondary" id="export">Sicherung exportieren</button>
@@ -775,6 +780,7 @@ function viewSettings() {
   });
   const file = app.querySelector("#file");
   on("#import", () => file.click());
+  on("#merge", () => mergePdfs());
   file.addEventListener("change", async () => {
     const f = file.files[0]; if (!f) return;
     try {
@@ -797,9 +803,144 @@ function download(blob, name) {
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
 
+/* ================= PDFs zusammenfügen ================= */
+// Liest die unsichtbar eingebetteten Werte aus einer PDF dieser App (siehe embedWeekData in pdf.js)
+async function readPdfData(file) {
+  const raw = new TextDecoder("latin1").decode(new Uint8Array(await file.arrayBuffer()));
+  const all = [...raw.matchAll(/KKDATA1:([A-Za-z0-9+\/=]+)/g)];
+  if (!all.length) return null;
+  const bin = atob(all[all.length - 1][1]);
+  const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+  const data = JSON.parse(new TextDecoder().decode(bytes));
+  return data && data.app === "kompressor-kontrolle" && data.year && data.week ? data : null;
+}
+
+const MERGE_PARTS = ["values", "notes", "sign", "state", "ack", "rep"];
+// Woche in einzelne Felder zerlegen; eine Unterzeichnung (Name + Unterschrift) bleibt ein Feld
+function mergeLeaves(data) {
+  const out = {};
+  const walk = (obj, path) => {
+    for (const [k, v] of Object.entries(obj || {})) {
+      const p = path + "/" + k;
+      if (v && typeof v === "object" && path !== "sign") walk(v, p);
+      else out[p] = v;
+    }
+  };
+  for (const part of MERGE_PARTS) walk(data[part], part);
+  return out;
+}
+const mergeEmpty = (key, v) => key.startsWith("sign/") ? !(v && (v.name || v.img)) : (v === undefined || v === null || v === "");
+const mergeSame = (key, a, b) => key.startsWith("sign/") ? (a.name || "") === (b.name || "") && (a.img || "") === (b.img || "") : JSON.stringify(a) === JSON.stringify(b);
+function mergeSet(w, key, v) {
+  const p = key.split("/"); let o = w;
+  for (let i = 0; i < p.length - 1; i++) o = o[p[i]] = (o[p[i]] && typeof o[p[i]] === "object") ? o[p[i]] : {};
+  o[p[p.length - 1]] = v;
+}
+function mergeLabel(key) {
+  const p = key.split("/"), day = DAYS_LONG[+p[1]] || "", c = compById(p[2]);
+  if (p[0] === "values") { const it = c && itemById(c, p[3]); return `${p[2]} · ${day} · ${it ? it.label : p[3]}`; }
+  if (p[0] === "notes") return `${p[2]} · ${day} · Bemerkung`;
+  if (p[0] === "state") return `${p[2]} · ${day} · Betriebszustand`;
+  if (p[0] === "sign") return `Unterzeichnung ${day}`;
+  return key;
+}
+function mergeShow(key, v) {
+  if (key.startsWith("sign/")) return v.name ? `${v.name} (mit Unterschrift)` : "(nur Unterschrift)";
+  if (key.startsWith("state/")) return OP_LABEL[v] || v;
+  if (v === "ok") return "✓ in Ordnung";
+  if (v === "nok") return "✗ Mangel";
+  return String(v);
+}
+
+async function pickPdfFiles() {
+  return new Promise(resolve => {
+    const inp = document.createElement("input");
+    inp.type = "file"; inp.accept = "application/pdf,.pdf"; inp.multiple = true;
+    inp.addEventListener("change", () => resolve([...inp.files]));
+    inp.click();
+  });
+}
+
+async function mergePdfs() {
+  const files = [];
+  for (;;) {
+    const picked = await pickPdfFiles();
+    for (const f of picked) {
+      let data = null;
+      try { data = await readPdfData(f); } catch {}
+      if (!data) { await dialog({ title: "Keine Werte gefunden", text: `„${f.name}“ enthält keine Werte der Kompressor-App. Es gehen nur PDFs, die mit der aktuellen Version dieser App erstellt und unverändert weitergeschickt wurden – nicht ausgedruckt und wieder eingescannt.`, buttons: [{ label: "OK", cls: "btn-primary", value: null }] }); continue; }
+      files.push({ name: f.name, data });
+    }
+    if (!files.length) return;
+    const r = await dialog({
+      title: "PDFs zusammenfügen",
+      html: `<ul class="gaps">${files.map((f, i) => `<li>Datei ${i + 1}: ${esc(f.name)} (KW ${f.data.week})</li>`).join("")}</ul>`,
+      buttons: [...(files.length >= 2 ? [{ label: "Zusammenfügen", cls: "btn-primary", value: "go" }] : []),
+                { label: files.length >= 2 ? "Weitere PDF hinzufügen" : "Zweite PDF auswählen", cls: files.length >= 2 ? "btn-secondary" : "btn-primary", value: "more" },
+                { label: "Abbrechen", cls: "btn-ghost", value: null }],
+    });
+    if (r === "go") break;
+    if (r !== "more") return;
+  }
+
+  const kws = [...new Set(files.map(f => `${f.data.year}-${f.data.week}`))];
+  if (kws.length > 1) {
+    await dialog({ title: "Verschiedene Wochen", text: `Die PDFs gehören zu verschiedenen Wochen (${files.map(f => "KW " + f.data.week).join(", ")}). Es lassen sich nur PDFs derselben KW zusammenfügen.`, buttons: [{ label: "OK", cls: "btn-primary", value: null }] });
+    return;
+  }
+  const wk = { year: files[0].data.year, week: files[0].data.week };
+  const w = { year: wk.year, week: wk.week, values: {}, notes: {}, sign: {}, ack: {}, rep: {}, state: {} };
+  const leaves = files.map(f => mergeLeaves(f.data));
+  const keys = [...new Set(leaves.flatMap(l => Object.keys(l)))].sort();
+  const chosen = {};   // Feld -> Datei, deren Wert genommen wurde
+  let conflicts = 0;
+
+  for (const key of keys) {
+    if (key.startsWith("ack/") || key.startsWith("rep/")) continue;   // folgen dem zugehörigen Messwert, siehe unten
+    const cand = leaves.map((l, i) => ({ i, v: l[key] })).filter(c => !mergeEmpty(key, c.v));
+    if (!cand.length) continue;
+    let pick = cand[0];
+    if (cand.some(c => !mergeSame(key, c.v, cand[0].v))) {
+      conflicts++;
+      const distinct = cand.filter((c, j) => cand.findIndex(d => mergeSame(key, d.v, c.v)) === j);
+      const r = await dialog({
+        title: "Unterschiedliche Werte",
+        html: `<p><strong>${esc(mergeLabel(key))}</strong></p>
+          <ul>${distinct.map(c => `<li>Datei ${c.i + 1} (${esc(files[c.i].name)}): <strong>${esc(mergeShow(key, c.v))}</strong></li>`).join("")}</ul>
+          <p class="small">Welcher Wert soll in die gemeinsame PDF?</p>`,
+        buttons: [...distinct.map(c => ({ label: `Wert aus Datei ${c.i + 1}`, cls: "btn-secondary", value: c })),
+                  { label: "Abbrechen", cls: "btn-ghost", value: null }],
+      });
+      if (!r) return;
+      pick = r;
+    }
+    chosen[key] = pick.i;
+    mergeSet(w, key, pick.v);
+  }
+  // Plausibilitäts-Bestätigungen und Wiederholungseingaben von derselben Datei wie der Messwert
+  for (const key of keys) {
+    if (!(key.startsWith("ack/") || key.startsWith("rep/"))) continue;
+    const src = chosen["values/" + key.slice(4)];
+    const v = src !== undefined && !mergeEmpty(key, leaves[src][key]) ? leaves[src][key]
+      : (leaves.find(l => !mergeEmpty(key, l[key])) || {})[key];
+    if (!mergeEmpty(key, v)) mergeSet(w, key, v);
+  }
+
+  const gaps = weekGaps(w, wk);
+  const title = `KW ${wk.week} aus ${files.length} PDFs zusammengefügt`;
+  if (gaps.length) {
+    const r = await dialog({
+      title: `${title}: ${gaps.length} ${gaps.length === 1 ? "Lücke" : "Lücken"}`,
+      html: gapList(gaps) + `<p class="small">Fehlende Werte bitte in der PDF des jeweiligen Kollegen nachtragen und neu zusammenfügen.</p>`,
+      buttons: [{ label: "PDF trotzdem erstellen", cls: "btn-primary", value: "go" }, { label: "Abbrechen", cls: "btn-ghost", value: null }],
+    });
+    if (r !== "go") return;
+  }
+  await offerPdf(w, wk, gaps.length ? "Gemeinsame PDF ist fertig" : `${title} – komplett ✓`);
+}
+
 /* ================= PDF: Lückenprüfung ================= */
-async function startPdf(wk) {
-  const w = loadWeek(wk);
+function weekGaps(w, wk) {
   const gaps = [];
   for (let d = 0; d < 5; d++) {
     if (isFuture(wk, d)) continue;
@@ -809,10 +950,17 @@ async function startPdf(wk) {
     }
     if (!daySigned(w, d)) gaps.push({ d, sign: true, text: `${DAYS_LONG[d]}: nicht unterzeichnet` });
   }
+  return gaps;
+}
+const gapList = gaps => `<ul class="gaps">${gaps.slice(0, 12).map(g => `<li>${esc(g.text)}</li>`).join("")}${gaps.length > 12 ? `<li>… und ${gaps.length - 12} weitere</li>` : ""}</ul>`;
+
+async function startPdf(wk) {
+  const w = loadWeek(wk);
+  const gaps = weekGaps(w, wk);
   if (gaps.length) {
     const r = await dialog({
       title: `KW ${wk.week}: ${gaps.length} ${gaps.length === 1 ? "Lücke" : "Lücken"}`,
-      html: `<ul class="gaps">${gaps.slice(0, 12).map(g => `<li>${esc(g.text)}</li>`).join("")}${gaps.length > 12 ? `<li>… und ${gaps.length - 12} weitere</li>` : ""}</ul>`,
+      html: gapList(gaps),
       buttons: [{ label: "Erste Lücke nachtragen", cls: "btn-primary", value: "fix" }, { label: "PDF trotzdem erstellen", cls: "btn-ghost", value: "go" }],
     });
     if (r === "fix") {
@@ -822,12 +970,16 @@ async function startPdf(wk) {
     }
     if (r !== "go") return;
   }
+  await offerPdf(w, wk);
+}
+
+async function offerPdf(w, wk, title = "PDF ist fertig") {
   try {
     const blob = buildPdf(w, wk);
     const name = `Kompressoren_KW${String(wk.week).padStart(2, "0")}_${wk.year}.pdf`;
     const file = new File([blob], name, { type: "application/pdf" });
     const canShare = navigator.canShare && navigator.canShare({ files: [file] });
-    const r = await dialog({ title: "PDF ist fertig", text: name,
+    const r = await dialog({ title, text: name,
       buttons: [{ label: "Herunterladen / speichern", cls: "btn-primary", value: "dl" }, ...(canShare ? [{ label: "Teilen …", cls: "btn-secondary", value: "share" }] : []), { label: "Schließen", cls: "btn-ghost", value: null }] });
     if (r === "dl") download(blob, name);
     if (r === "share") navigator.share({ files: [file], title: name }).catch(() => {});

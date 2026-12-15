@@ -201,5 +201,28 @@ function buildPdf(w, wk) {
     txt(`Seite ${pageIdx + 1} von ${COMPRESSORS.length}`, PW - L, 291.5, { size: 7, color: C.muted, align: "right" });
   });
 
+  embedWeekData(doc, w);
   return doc.output("blob");
+}
+
+/* Die eingetragenen Werte werden unsichtbar in die PDF gelegt (eigenes Objekt, im Ausdruck nicht zu sehen).
+   So kann „PDFs zusammenfügen“ die Werte aus PDFs von Kollegen wieder auslesen. */
+const PDF_DATA_TAG = "KKDATA1:";
+function embedWeekData(doc, w) {
+  const data = { app: "kompressor-kontrolle", year: w.year, week: w.week,
+    values: w.values, notes: w.notes, sign: w.sign, state: w.state, ack: w.ack, rep: w.rep };
+  const bytes = new TextEncoder().encode(JSON.stringify(data));
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  const payload = PDF_DATA_TAG + btoa(bin);
+  let objId = null;
+  doc.internal.events.subscribe("postPutResources", () => {
+    objId = doc.internal.newObject();
+    doc.internal.out("<< /Length " + payload.length + " >>");
+    doc.internal.out("stream");
+    doc.internal.out(payload);
+    doc.internal.out("endstream");
+    doc.internal.out("endobj");
+  });
+  doc.internal.events.subscribe("putCatalog", () => { if (objId) doc.internal.out("/KompressorDaten " + objId + " 0 R"); });
 }
