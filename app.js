@@ -1,7 +1,7 @@
 /* Kompressor-Kontrolle – digitale Erfassung
    Alle Daten bleiben im Browser-Speicher dieses Geräts (localStorage). */
 
-const APP_VERSION = "1.9.0";
+const APP_VERSION = "1.9.1";
 const DAYS = ["Mo.", "Di.", "Mi.", "Do.", "Fr."];
 const DAYS_LONG = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag"];
 const app = document.getElementById("app");
@@ -755,7 +755,7 @@ function viewSettings() {
       </div>
       <div class="card">
         <h2>PDFs zusammenfügen</h2>
-        <p class="muted" style="margin-top:0">Wochen-PDFs von Kollegen (z. B. einer hat Mo–Di erfasst, der andere Mi–Fr) zu einer komplett ausgefüllten PDF zusammenfügen. Die Daten auf diesem Handy bleiben unverändert.</p>
+        <p class="muted" style="margin-top:0">Wochen-PDFs zu einer komplett ausgefüllten PDF zusammenfügen. Die Daten auf diesem Handy bleiben unverändert.</p>
         <button class="btn btn-secondary" id="merge">PDFs zusammenfügen</button>
       </div>
       <div class="card">
